@@ -13,9 +13,9 @@ h2,h3{text-align:center}
 label{display:block;margin:16px 0 6px;font-weight:bold}
 input,textarea,select,button{width:100%;font-size:18px;padding:12px;border:2px solid #14532d;border-radius:8px;background:#fff;color:#14532d;font-family:inherit}
 textarea{min-height:120px;resize:vertical}
-.secs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sec{padding:12px;border:2px solid #14532d;border-radius:8px;text-align:center;cursor:pointer;user-select:none;font-weight:bold}
-.sec.on{background:#14532d;color:#fff}
+.secs,.wsecs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sec,.wsec{padding:12px;border:2px solid #14532d;border-radius:8px;text-align:center;cursor:pointer;user-select:none;font-weight:bold}
+.sec.on,.wsec.on{background:#14532d;color:#fff}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .send{margin-top:20px;background:#14532d;color:#fff;font-weight:bold;cursor:pointer}
 .send:disabled{opacity:.5}
@@ -23,12 +23,16 @@ textarea{min-height:120px;resize:vertical}
 .row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}
 .row input{width:auto}
 #sum{margin-top:12px;padding:10px;border-radius:8px;background:#f0fdf4;text-align:center;font-size:15px}
-#st{text-align:center;margin-top:16px;min-height:24px;font-weight:bold}
+#st,#wst{text-align:center;margin-top:16px;min-height:24px;font-weight:bold}
 .err{color:#b91c1c}
 .item{border:2px solid #14532d;border-radius:8px;padding:10px;margin-top:10px;font-size:15px}
 .item .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item small{display:block;margin-top:4px;opacity:.85}
 hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
+.wcard{border:2px solid #14532d;border-radius:10px;padding:14px;background:#f0fdf4;margin-top:12px}
+.toggle-btn{display:flex;align-items:center;justify-content:space-between;background:#fff;font-weight:bold;cursor:pointer}
+.toggle-btn.active{background:#14532d;color:#fff}
+.badge{font-size:14px;padding:4px 10px;border-radius:999px;border:1px solid currentColor}
 </style>
 </head>
 <body>
@@ -38,6 +42,38 @@ hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
   <label>كلمة السر</label>
   <input id="pw" type="password" placeholder="كلمة سر الادارة">
   <div class="row"><input type="checkbox" id="rem"><span>تذكرني في هذا الجهاز</span></div>
+
+  <hr>
+  <h3>ميزة الترحيب عند دخول التطبيق</h3>
+  <div class="wcard">
+    <button type="button" class="toggle-btn" id="wToggleBtn" onclick="toggleWelcome()">
+      <span>تفعيل رسالة الترحيب</span>
+      <span class="badge" id="wBadge">معطلة</span>
+    </button>
+
+    <label>قسم الترحيب</label>
+    <div class="wsecs" id="wsecs">
+      <div class="wsec on" data-wk="all">الجميع</div>
+      <div class="wsec" data-wk="tarbawi">التميز التربوي</div>
+      <div class="wsec" data-wk="news">الاخبار</div>
+      <div class="wsec" data-wk="app">اشعارات التطبيق</div>
+    </div>
+
+    <label>عنوان الترحيب</label>
+    <input id="wt" placeholder="مثال: أهلاً بك في التطبيق">
+
+    <label>رسالة الترحيب (تُرسل أول ما يدخل)</label>
+    <textarea id="wb" style="min-height:85px" placeholder="اكتب رسالة الترحيب اللي تبيها توصل أول ما يدخل..."></textarea>
+
+    <div class="pair" style="margin-top:12px">
+      <button type="button" class="send" style="margin-top:0" onclick="saveWelcome()">حفظ الترحيب</button>
+      <button type="button" class="sm" style="width:100%" onclick="loadWelcome()">جلب الإعداد</button>
+    </div>
+    <div id="wst"></div>
+  </div>
+
+  <hr>
+  <h3>إرسال مباشر / مجدول</h3>
 
   <label>القسم</label>
   <div class="secs" id="secs">
@@ -96,6 +132,8 @@ hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
 <script>
 const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
 let sec='tarbawi';
+let wSec='all';
+let wEnabled=false;
 const names={tarbawi:'التميز التربوي',news:'الاخبار',app:'اشعارات التطبيق',all:'الجميع'};
 const $=id=>document.getElementById(id);
 
@@ -112,6 +150,29 @@ document.querySelectorAll('.sec').forEach(el=>{
     upd();
   };
 });
+
+function setWSec(k){
+  wSec=k;
+  document.querySelectorAll('.wsec').forEach(x=>{
+    x.classList.toggle('on',x.dataset.wk===k);
+  });
+}
+
+document.querySelectorAll('.wsec').forEach(el=>{
+  el.onclick=()=>setWSec(el.dataset.wk);
+});
+
+function renderWToggle(){
+  const btn=$('wToggleBtn');
+  const badge=$('wBadge');
+  btn.classList.toggle('active',wEnabled);
+  badge.textContent=wEnabled?'مفعلة':'معطلة';
+}
+
+function toggleWelcome(){
+  wEnabled=!wEnabled;
+  renderWToggle();
+}
 
 function fmtNum(n){
   return Number(n.toFixed(6)).toString();
@@ -144,11 +205,45 @@ function upd(){
   $('sum').textContent=s;
 }
 upd();
+renderWToggle();
 
 async function api(payload){
   const pw=$('pw').value.trim();
   const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify(payload)});
   return r;
+}
+
+async function loadWelcome(){
+  const wst=$('wst');
+  wst.className='';
+  if(!$('pw').value.trim()){wst.className='err';wst.textContent='اكتب كلمة السر';return}
+  try{
+    const r=await api({action:'welcome_get'});
+    if(!r.ok){wst.className='err';wst.textContent=r.status===401?'كلمة السر غلط':'خطأ '+r.status;return}
+    const {welcome}=await r.json();
+    if(welcome){
+      wEnabled=Boolean(welcome.enabled);
+      setWSec(welcome.section||'all');
+      $('wt').value=welcome.title||'';
+      $('wb').value=welcome.body||'';
+      renderWToggle();
+      wst.textContent='تم جلب إعداد الترحيب';
+    }
+  }catch(e){wst.className='err';wst.textContent='تعذر الاتصال: '+e.message}
+}
+
+async function saveWelcome(){
+  const wst=$('wst');
+  wst.className='';
+  if(!$('pw').value.trim()){wst.className='err';wst.textContent='اكتب كلمة السر';return}
+  const title=$('wt').value.trim()||'أهلاً بك';
+  const body=$('wb').value.trim();
+  if(wEnabled&&!body){wst.className='err';wst.textContent='اكتب رسالة الترحيب أولاً';return}
+  try{
+    const r=await api({action:'welcome_set',enabled:wEnabled,section:wSec,title,body});
+    if(!r.ok){wst.className='err';wst.textContent=r.status===401?'كلمة السر غلط':'خطأ '+r.status;return}
+    wst.textContent=wEnabled?'تم حفظ وتفعيل رسالة الترحيب':'تم حفظ تعطيل رسالة الترحيب';
+  }catch(e){wst.className='err';wst.textContent='تعذر الاتصال: '+e.message}
 }
 
 async function send(){
@@ -210,7 +305,7 @@ async function loadList(){
     });
   }catch(e){box.textContent='تعذر الاتصال'}
 }
-if($('pw').value)loadList();
+if($('pw').value){loadList();loadWelcome()}
 </script>
 </body>
 </html>
