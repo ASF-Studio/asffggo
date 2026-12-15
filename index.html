@@ -9,19 +9,26 @@
 *{box-sizing:border-box}
 body{font-family:sans-serif;margin:0;background:#fff;color:#14532d;min-height:100vh}
 .box{max-width:480px;margin:0 auto;padding:20px}
-h2{text-align:center}
+h2,h3{text-align:center}
 label{display:block;margin:16px 0 6px;font-weight:bold}
-input,textarea,button{width:100%;font-size:18px;padding:12px;border:2px solid #14532d;border-radius:8px;background:#fff;color:#14532d;font-family:inherit}
-textarea{min-height:130px;resize:vertical}
+input,textarea,select,button{width:100%;font-size:18px;padding:12px;border:2px solid #14532d;border-radius:8px;background:#fff;color:#14532d;font-family:inherit}
+textarea{min-height:120px;resize:vertical}
 .secs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sec{padding:12px;border:2px solid #14532d;border-radius:8px;text-align:center;cursor:pointer;user-select:none;font-weight:bold}
 .sec.on{background:#14532d;color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .send{margin-top:20px;background:#14532d;color:#fff;font-weight:bold;cursor:pointer}
 .send:disabled{opacity:.5}
+.sm{width:auto;font-size:15px;padding:6px 12px;cursor:pointer}
 .row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}
 .row input{width:auto}
+#sum{margin-top:12px;padding:10px;border-radius:8px;background:#f0fdf4;text-align:center;font-size:15px}
 #st{text-align:center;margin-top:16px;min-height:24px;font-weight:bold}
 .err{color:#b91c1c}
+.item{border:2px solid #14532d;border-radius:8px;padding:10px;margin-top:10px;font-size:15px}
+.item .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item small{display:block;margin-top:4px;opacity:.85}
+hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
 </style>
 </head>
 <body>
@@ -41,23 +48,58 @@ textarea{min-height:130px;resize:vertical}
   </div>
 
   <label>العنوان</label>
-  <input id="t" placeholder="عنوان الاشعار" value="">
+  <input id="t" placeholder="عنوان الاشعار">
 
   <label>الرسالة</label>
   <textarea id="b" placeholder="اكتب اي شي..."></textarea>
 
+  <label>كم مرة تتكرر؟</label>
+  <input id="times" type="number" min="1" max="500" value="1" oninput="upd()">
+
+  <div id="everyBox" style="display:none">
+    <label>كل كم؟</label>
+    <div class="pair">
+      <input id="every" type="number" min="1" value="10" oninput="upd()">
+      <select id="eu" onchange="upd()">
+        <option value="1">ثانية</option>
+        <option value="60" selected>دقيقة</option>
+        <option value="3600">ساعة</option>
+        <option value="86400">يوم</option>
+      </select>
+    </div>
+  </div>
+
+  <label>يبدأ بعد؟ (0 = الحين)</label>
+  <div class="pair">
+    <input id="delay" type="number" min="0" value="0" oninput="upd()">
+    <select id="du" onchange="upd()">
+      <option value="1">ثانية</option>
+        <option value="60" selected>دقيقة</option>
+        <option value="3600">ساعة</option>
+        <option value="86400">يوم</option>
+    </select>
+  </div>
+
+  <div id="sum"></div>
+
   <button class="send" id="go" onclick="send()">ارسال</button>
   <div id="st"></div>
+
+  <hr>
+  <h3>المجدولة الحالية</h3>
+  <button class="sm" onclick="loadList()" style="display:block;margin:0 auto">تحديث القائمة</button>
+  <div id="list"></div>
 </div>
 
 <script>
 const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
 let sec='tarbawi';
 const names={tarbawi:'التميز التربوي',news:'الاخبار',app:'اشعارات التطبيق',all:'الجميع'};
+const $=id=>document.getElementById(id);
 
 try{
   const saved=localStorage.adminpw;
-  if(saved){document.getElementById('pw').value=saved;document.getElementById('rem').checked=true}
+  if(saved){$('pw').value=saved;$('rem').checked=true}
 }catch(e){}
 
 document.querySelectorAll('.sec').forEach(el=>{
@@ -65,33 +107,96 @@ document.querySelectorAll('.sec').forEach(el=>{
     document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
     el.classList.add('on');
     sec=el.dataset.k;
+    upd();
   };
 });
 
+function unitName(sec){
+  if(sec<=0)return '0';
+  if(sec%86400===0)return (sec/86400)+' يوم';
+  if(sec%3600===0)return (sec/3600)+' ساعة';
+  if(sec%60===0)return (sec/60)+' دقيقة';
+  return sec+' ثانية';
+}
+function vals(){
+  const times=Math.floor(Number($('times').value)||1);
+  const every=Math.floor((Number($('every').value)||1)*Number($('eu').value));
+  const delay=(Number($('delay').value)||0)*Number($('du').value);
+  return {times,every,delay};
+}
+function upd(){
+  const {times,every,delay}=vals();
+  $('everyBox').style.display=times>1?'block':'none';
+  let s='بيوصل لقسم '+names[sec]+' ';
+  s+=times>1?(times+' مرات، كل '+unitName(every)):'مرة وحدة';
+  s+=delay>0?('، يبدأ بعد '+unitName(delay)):'، يبدأ الحين';
+  $('sum').textContent=s;
+}
+upd();
+
+async function api(payload){
+  const pw=$('pw').value.trim();
+  const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify(payload)});
+  return r;
+}
+
 async function send(){
-  const pw=document.getElementById('pw').value.trim();
-  const title=document.getElementById('t').value.trim()||'تنبيه';
-  const body=document.getElementById('b').value.trim();
-  const st=document.getElementById('st');
-  const btn=document.getElementById('go');
+  const pw=$('pw').value.trim();
+  const title=$('t').value.trim()||'تنبيه';
+  const body=$('b').value.trim();
+  const st=$('st'),btn=$('go');
+  const {times,every,delay}=vals();
   st.className='';
   if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
   if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
+  if(times<1||times>500){st.className='err';st.textContent='عدد المرات من 1 الى 500';return}
+  if(times>1&&every<5){st.className='err';st.textContent='اقل فترة بين اشعارين 5 ثواني';return}
   if(sec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
   btn.disabled=true;st.textContent='جاري الارسال...';
   try{
-    const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify({section:sec,title,body})});
+    const r=await api({action:'schedule',section:sec,title,body,times,every_seconds:every,delay_seconds:delay});
     if(r.status===401){st.className='err';st.textContent='كلمة السر غلط'}
     else if(!r.ok){st.className='err';st.textContent='خطأ '+r.status+': '+(await r.text())}
     else{
       const j=await r.json();
-      st.textContent='تم الارسال لقسم '+names[sec]+' ('+j.sent+' جهاز)';
-      document.getElementById('b').value='';
-      try{if(document.getElementById('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
+      st.textContent=(times>1||delay>0)?'تمت الجدولة، اول ارسال '+(delay>0?'بعد '+unitName(delay):'الحين'):'تم الارسال ('+j.sent+' جهاز)';
+      $('b').value='';
+      try{if($('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
+      loadList();
     }
   }catch(e){st.className='err';st.textContent='تعذر الاتصال: '+e.message}
   btn.disabled=false;
 }
+
+function fmt(iso){
+  return new Date(iso).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
+}
+
+async function loadList(){
+  const box=$('list');
+  if(!$('pw').value.trim()){box.textContent='';return}
+  try{
+    const r=await api({action:'list'});
+    if(!r.ok){box.textContent=r.status===401?'كلمة السر غلط':'خطأ '+r.status;return}
+    const {items}=await r.json();
+    box.textContent='';
+    if(!items.length){const p=document.createElement('p');p.style.textAlign='center';p.textContent='ما في اشعارات مجدولة';box.appendChild(p);return}
+    items.forEach(it=>{
+      const d=document.createElement('div');d.className='item';
+      const top=document.createElement('div');top.className='top';
+      const tt=document.createElement('b');tt.textContent=(names[it.section]||it.section)+': '+(it.title||'');
+      const bt=document.createElement('button');bt.className='sm';bt.textContent='الغاء';
+      bt.onclick=async()=>{await api({action:'cancel',id:it.id});loadList()};
+      top.appendChild(tt);top.appendChild(bt);
+      const msg=document.createElement('small');msg.textContent=it.body;
+      const info=document.createElement('small');
+      info.textContent='باقي '+it.remaining+' من '+it.total+(it.total>1?' • كل '+unitName(it.every_seconds||it.every_minutes*60):'')+' • التالي: '+fmt(it.next_at);
+      d.appendChild(top);d.appendChild(msg);d.appendChild(info);
+      box.appendChild(d);
+    });
+  }catch(e){box.textContent='تعذر الاتصال'}
+}
+if($('pw').value)loadList();
 </script>
 </body>
 </html>
