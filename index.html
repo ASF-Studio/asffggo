@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ارسال تنبيه</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;margin:0;background:#fff;color:#14532d;min-height:100vh}
+.box{max-width:480px;margin:0 auto;padding:20px}
+h2{text-align:center}
+label{display:block;margin:16px 0 6px;font-weight:bold}
+input,textarea,button{width:100%;font-size:18px;padding:12px;border:2px solid #14532d;border-radius:8px;background:#fff;color:#14532d;font-family:inherit}
+textarea{min-height:130px;resize:vertical}
+.secs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sec{padding:12px;border:2px solid #14532d;border-radius:8px;text-align:center;cursor:pointer;user-select:none;font-weight:bold}
+.sec.on{background:#14532d;color:#fff}
+.send{margin-top:20px;background:#14532d;color:#fff;font-weight:bold;cursor:pointer}
+.send:disabled{opacity:.5}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}
+.row input{width:auto}
+#st{text-align:center;margin-top:16px;min-height:24px;font-weight:bold}
+.err{color:#b91c1c}
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>ارسال تنبيه</h2>
+
+  <label>كلمة السر</label>
+  <input id="pw" type="password" placeholder="كلمة سر الادارة">
+  <div class="row"><input type="checkbox" id="rem"><span>تذكرني في هذا الجهاز</span></div>
+
+  <label>القسم</label>
+  <div class="secs" id="secs">
+    <div class="sec on" data-k="tarbawi">التميز التربوي</div>
+    <div class="sec" data-k="news">الاخبار</div>
+    <div class="sec" data-k="app">اشعارات التطبيق</div>
+    <div class="sec" data-k="all">الجميع</div>
+  </div>
+
+  <label>العنوان</label>
+  <input id="t" placeholder="عنوان الاشعار" value="">
+
+  <label>الرسالة</label>
+  <textarea id="b" placeholder="اكتب اي شي..."></textarea>
+
+  <button class="send" id="go" onclick="send()">ارسال</button>
+  <div id="st"></div>
+</div>
+
+<script>
+const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
+let sec='tarbawi';
+const names={tarbawi:'التميز التربوي',news:'الاخبار',app:'اشعارات التطبيق',all:'الجميع'};
+
+try{
+  const saved=localStorage.adminpw;
+  if(saved){document.getElementById('pw').value=saved;document.getElementById('rem').checked=true}
+}catch(e){}
+
+document.querySelectorAll('.sec').forEach(el=>{
+  el.onclick=()=>{
+    document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    sec=el.dataset.k;
+  };
+});
+
+async function send(){
+  const pw=document.getElementById('pw').value.trim();
+  const title=document.getElementById('t').value.trim()||'تنبيه';
+  const body=document.getElementById('b').value.trim();
+  const st=document.getElementById('st');
+  const btn=document.getElementById('go');
+  st.className='';
+  if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
+  if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
+  if(sec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
+  btn.disabled=true;st.textContent='جاري الارسال...';
+  try{
+    const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify({section:sec,title,body})});
+    if(r.status===401){st.className='err';st.textContent='كلمة السر غلط'}
+    else if(!r.ok){st.className='err';st.textContent='خطأ '+r.status+': '+(await r.text())}
+    else{
+      const j=await r.json();
+      st.textContent='تم الارسال لقسم '+names[sec]+' ('+j.sent+' جهاز)';
+      document.getElementById('b').value='';
+      try{if(document.getElementById('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
+    }
+  }catch(e){st.className='err';st.textContent='تعذر الاتصال: '+e.message}
+  btn.disabled=false;
+}
+</script>
+</body>
+</html>
