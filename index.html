@@ -59,8 +59,9 @@ hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
   <div id="everyBox" style="display:none">
     <label>كل كم؟</label>
     <div class="pair">
-      <input id="every" type="number" min="1" value="10" oninput="upd()">
+      <input id="every" type="number" min="0.001" step="any" value="10" oninput="upd()">
       <select id="eu" onchange="upd()">
+        <option value="0.001">مللي ثانية (أقل من ثانية)</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -71,12 +72,13 @@ hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
 
   <label>يبدأ بعد؟ (0 = الحين)</label>
   <div class="pair">
-    <input id="delay" type="number" min="0" value="0" oninput="upd()">
+    <input id="delay" type="number" min="0" step="any" value="0" oninput="upd()">
     <select id="du" onchange="upd()">
+      <option value="0.001">مللي ثانية (أقل من ثانية)</option>
       <option value="1">ثانية</option>
-        <option value="60" selected>دقيقة</option>
-        <option value="3600">ساعة</option>
-        <option value="86400">يوم</option>
+      <option value="60" selected>دقيقة</option>
+      <option value="3600">ساعة</option>
+      <option value="86400">يوم</option>
     </select>
   </div>
 
@@ -111,19 +113,28 @@ document.querySelectorAll('.sec').forEach(el=>{
   };
 });
 
-function unitName(sec){
-  if(sec<=0)return '0';
-  if(sec%86400===0)return (sec/86400)+' يوم';
-  if(sec%3600===0)return (sec/3600)+' ساعة';
-  if(sec%60===0)return (sec/60)+' دقيقة';
-  return sec+' ثانية';
+function fmtNum(n){
+  return Number(n.toFixed(6)).toString();
 }
+
+function unitName(s){
+  if(!s||s<=0)return '0';
+  if(s<1)return fmtNum(s*1000)+' مللي ثانية';
+  if(s%86400===0)return fmtNum(s/86400)+' يوم';
+  if(s%3600===0)return fmtNum(s/3600)+' ساعة';
+  if(s%60===0)return fmtNum(s/60)+' دقيقة';
+  return fmtNum(s)+' ثانية';
+}
+
 function vals(){
   const times=Math.floor(Number($('times').value)||1);
-  const every=Math.floor((Number($('every').value)||1)*Number($('eu').value));
-  const delay=(Number($('delay').value)||0)*Number($('du').value);
+  const rawEvery=Number($('every').value);
+  const every=(Number.isFinite(rawEvery)&&rawEvery>0?rawEvery:1)*Number($('eu').value);
+  const rawDelay=Number($('delay').value);
+  const delay=(Number.isFinite(rawDelay)&&rawDelay>=0?rawDelay:0)*Number($('du').value);
   return {times,every,delay};
 }
+
 function upd(){
   const {times,every,delay}=vals();
   $('everyBox').style.display=times>1?'block':'none';
@@ -150,7 +161,7 @@ async function send(){
   if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
   if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
   if(times<1||times>500){st.className='err';st.textContent='عدد المرات من 1 الى 500';return}
-  if(times>1&&every<5){st.className='err';st.textContent='اقل فترة بين اشعارين 5 ثواني';return}
+  if(times>1&&every<0.001){st.className='err';st.textContent='اقل فترة بين اشعارين 1 مللي ثانية (0.001 ثانية)';return}
   if(sec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
   btn.disabled=true;st.textContent='جاري الارسال...';
   try{
@@ -169,7 +180,10 @@ async function send(){
 }
 
 function fmt(iso){
-  return new Date(iso).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
+  const d=new Date(iso);
+  const base=d.toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
+  const ms=d.getMilliseconds();
+  return ms?base+' ('+ms+'ms)':base;
 }
 
 async function loadList(){
