@@ -59,6 +59,9 @@ hr{border:none;border-top:2px solid #14532d;margin:30px 0 10px;opacity:.2}
       <div class="wsec" data-wk="app">اشعارات التطبيق</div>
     </div>
 
+    <label>كم مرة يرسل الترحيب؟</label>
+    <input id="wtimes" type="number" min="1" max="500" value="1">
+
     <label>عنوان الترحيب</label>
     <input id="wt" placeholder="مثال: أهلاً بك في التطبيق">
 
@@ -224,6 +227,7 @@ async function loadWelcome(){
     if(welcome){
       wEnabled=Boolean(welcome.enabled);
       setWSec(welcome.section||'all');
+      $('wtimes').value=Math.max(1,Math.min(500,Number(welcome.times)||1));
       $('wt').value=welcome.title||'';
       $('wb').value=welcome.body||'';
       renderWToggle();
@@ -238,11 +242,13 @@ async function saveWelcome(){
   if(!$('pw').value.trim()){wst.className='err';wst.textContent='اكتب كلمة السر';return}
   const title=$('wt').value.trim()||'أهلاً بك';
   const body=$('wb').value.trim();
+  const times=Math.floor(Number($('wtimes').value)||1);
+  if(times<1||times>500){wst.className='err';wst.textContent='عدد مرات الترحيب من 1 الى 500';return}
   if(wEnabled&&!body){wst.className='err';wst.textContent='اكتب رسالة الترحيب أولاً';return}
   try{
-    const r=await api({action:'welcome_set',enabled:wEnabled,section:wSec,title,body});
+    const r=await api({action:'welcome_set',enabled:wEnabled,section:wSec,title,body,times});
     if(!r.ok){wst.className='err';wst.textContent=r.status===401?'كلمة السر غلط':'خطأ '+r.status;return}
-    wst.textContent=wEnabled?'تم حفظ وتفعيل رسالة الترحيب':'تم حفظ تعطيل رسالة الترحيب';
+    wst.textContent=wEnabled?('تم حفظ وتفعيل الترحيب ('+times+' مرة)'):'تم حفظ تعطيل رسالة الترحيب';
   }catch(e){wst.className='err';wst.textContent='تعذر الاتصال: '+e.message}
 }
 
