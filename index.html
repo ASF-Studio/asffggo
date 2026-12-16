@@ -90,6 +90,17 @@ textarea{min-height:110px;resize:vertical}
       <div class="wsec" data-wk="app">اشعارات التطبيق فقط</div>
     </div>
 
+    <label>تبدأ اول رسالة بعد التفعيل بكم؟ (0 = فوراً)</label>
+    <div class="pair">
+      <input id="wStartDelay" type="number" min="0" step="any" value="0">
+      <select id="wStartDelayU">
+        <option value="1">ثانية</option>
+        <option value="60" selected>دقيقة</option>
+        <option value="3600">ساعة</option>
+        <option value="86400">يوم</option>
+      </select>
+    </div>
+
     <div id="wList"></div>
 
     <button type="button" class="sm" style="width:100%;font-size:16px;margin-top:14px" onclick="addWMsg()">+ اضف رسالة للسلسلة</button>
@@ -121,7 +132,7 @@ textarea{min-height:110px;resize:vertical}
     <textarea id="b" placeholder="اكتب اي شي..."></textarea>
 
     <label>كم مرة تتكرر؟</label>
-    <input id="times" type="number" min="1" max="5000" value="1" oninput="upd()">
+    <input id="times" type="number" min="1" max="50000" value="1" oninput="upd()">
 
     <div id="everyBox" style="display:none">
       <label>كل كم؟</label>
@@ -197,54 +208,22 @@ textarea{min-height:110px;resize:vertical}
 </div>
 
 <script>
+/* ===== كل المتغيرات اولاً، قبل اي استدعاء ===== */
 const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
+const MAX_TIMES=50000;
 let sec='tarbawi';
 let wSec='all';
 let wEnabled=false;
+let chainSec='tarbawi';
+let chainN=0;
+let wN=0;
 const names={tarbawi:'التميز التربوي',news:'الاخبار',app:'اشعارات التطبيق',all:'الجميع'};
 const $=id=>document.getElementById(id);
 
-try{
-  const saved=localStorage.adminpw;
-  if(saved){$('pw').value=saved;$('rem').checked=true}
-}catch(e){}
-
-document.querySelectorAll('.sec').forEach(el=>{
-  el.onclick=()=>{
-    document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
-    el.classList.add('on');
-    sec=el.dataset.k;
-    upd();
-  };
-});
-
-function setWSec(k){
-  wSec=k;
-  document.querySelectorAll('.wsec').forEach(x=>{
-    x.classList.toggle('on',x.dataset.wk===k);
-  });
-}
-
-document.querySelectorAll('.wsec').forEach(el=>{
-  el.onclick=()=>setWSec(el.dataset.wk);
-});
-
-function renderWToggle(){
-  const btn=$('wToggleBtn');
-  const badge=$('wBadge');
-  btn.classList.toggle('active',wEnabled);
-  badge.textContent=wEnabled?'مفعلة':'معطلة';
-}
-
-function toggleWelcome(){
-  wEnabled=!wEnabled;
-  renderWToggle();
-}
-
+/* ===== دوال مساعدة ===== */
 function fmtNum(n){
   return Number(n.toFixed(6)).toString();
 }
-
 function unitName(s){
   if(!s||s<=0)return '0';
   if(s<1)return fmtNum(s*1000)+' مللي ثانية';
@@ -253,7 +232,19 @@ function unitName(s){
   if(s%60===0)return fmtNum(s/60)+' دقيقة';
   return fmtNum(s)+' ثانية';
 }
+async function api(payload){
+  const pw=$('pw').value.trim();
+  const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify(payload)});
+  return r;
+}
+function fmt(iso){
+  const d=new Date(iso);
+  const base=d.toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
+  const ms=d.getMilliseconds();
+  return ms?base+' ('+ms+'ms)':base;
+}
 
+/* ===== القسم: ارسال مباشر / مجدول ===== */
 function vals(){
   const times=Math.floor(Number($('times').value)||1);
   const rawEvery=Number($('every').value);
@@ -262,7 +253,6 @@ function vals(){
   const delay=(Number.isFinite(rawDelay)&&rawDelay>=0?rawDelay:0)*Number($('du').value);
   return {times,every,delay};
 }
-
 function upd(){
   const {times,every,delay}=vals();
   $('everyBox').style.display=times>1?'block':'none';
@@ -271,29 +261,35 @@ function upd(){
   s+=delay>0?('، يبدأ بعد '+unitName(delay)):'، يبدأ الحين';
   $('sum').textContent=s;
 }
-upd();
-renderWToggle();
-addChainMsg();
-addWMsg();
-
-async function api(payload){
+async function send(){
   const pw=$('pw').value.trim();
-  const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','x-secret':pw},body:JSON.stringify(payload)});
-  return r;
+  const title=$('t').value.trim()||'تنبيه';
+  const body=$('b').value.trim();
+  const st=$('st'),btn=$('go');
+  const {times,every,delay}=vals();
+  st.className='';
+  if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
+  if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
+  if(times<1||times>MAX_TIMES){st.className='err';st.textContent='عدد المرات من 1 الى '+MAX_TIMES;return}
+  if(times>1&&every<0.001){st.className='err';st.textContent='اقل فترة بين اشعارين 1 مللي ثانية (0.001 ثانية)';return}
+  if(sec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
+  btn.disabled=true;st.textContent='جاري الارسال...';
+  try{
+    const r=await api({action:'schedule',section:sec,title,body,times,every_seconds:every,delay_seconds:delay});
+    if(r.status===401){st.className='err';st.textContent='كلمة السر غلط'}
+    else if(!r.ok){st.className='err';st.textContent='خطأ '+r.status+': '+(await r.text())}
+    else{
+      const j=await r.json();
+      st.textContent=(times>1||delay>0)?'تمت الجدولة، اول ارسال '+(delay>0?'بعد '+unitName(delay):'الحين'):'تم الارسال ('+j.sent+' جهاز)';
+      $('b').value='';
+      try{if($('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
+      loadList();
+    }
+  }catch(e){st.className='err';st.textContent='تعذر الاتصال: '+e.message}
+  btn.disabled=false;
 }
 
-let chainSec='tarbawi';
-let chainN=0;
-
-document.querySelectorAll('#chainSecs .sec').forEach(el=>{
-  el.onclick=()=>{
-    document.querySelectorAll('#chainSecs .sec').forEach(x=>x.classList.remove('on'));
-    el.classList.add('on');
-    chainSec=el.dataset.ck;
-    upd();
-  };
-});
-
+/* ===== القسم: سلسلة رسائل متعددة ===== */
 function addChainMsg(){
   chainN++;
   const id='cm'+chainN;
@@ -305,7 +301,7 @@ function addChainMsg(){
     '<input class="cTitle" placeholder="العنوان (اختياري)">'+
     '<textarea class="cBody" placeholder="اكتب كلام هذي الرسالة..."></textarea>'+
     '<div class="pair">'+
-      '<input class="cTimes" type="number" min="1" max="5000" value="1" placeholder="كم مرة" oninput="updChainSum()">'+
+      '<input class="cTimes" type="number" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="updChainSum()">'+
       '<div class="pair">'+
         '<input class="cEvery" type="number" min="0.001" step="any" value="10" oninput="updChainSum()">'+
         '<select class="cEveryU" onchange="updChainSum()">'+
@@ -319,10 +315,9 @@ function addChainMsg(){
   $('chainList').appendChild(div);
   updChainSum();
 }
-
 function chainBlocks(){
-  return Array.from(document.querySelectorAll('.cmsg')).map(d=>{
-    const times=Math.max(1,Math.min(5000,Math.floor(Number(d.querySelector('.cTimes').value)||1)));
+  return Array.from(document.querySelectorAll('#chainList .cmsg')).map(d=>{
+    const times=Math.max(1,Math.min(MAX_TIMES,Math.floor(Number(d.querySelector('.cTimes').value)||1)));
     const everyRaw=Number(d.querySelector('.cEvery').value);
     const every=(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:1)*Number(d.querySelector('.cEveryU').value);
     return {
@@ -332,7 +327,6 @@ function chainBlocks(){
     };
   });
 }
-
 function updChainSum(){
   const blocks=chainBlocks();
   const sum=$('chainSum');
@@ -344,7 +338,6 @@ function updChainSum(){
   s+=' — تنتهي تقريباً بعد '+unitName(total)+' من بدايتها';
   sum.textContent=s;
 }
-
 async function sendChain(){
   const st=$('chainSt'),btn=$('chainGo');
   st.className='';
@@ -374,7 +367,23 @@ async function sendChain(){
   loadList();
 }
 
-let wN=0;
+/* ===== القسم: سلسلة الترحيب ===== */
+function renderWToggle(){
+  const btn=$('wToggleBtn');
+  const badge=$('wBadge');
+  btn.classList.toggle('active',wEnabled);
+  badge.textContent=wEnabled?'مفعلة':'معطلة';
+}
+function toggleWelcome(){
+  wEnabled=!wEnabled;
+  renderWToggle();
+}
+function setWSec(k){
+  wSec=k;
+  document.querySelectorAll('#wsecs .wsec').forEach(x=>{
+    x.classList.toggle('on',x.dataset.wk===k);
+  });
+}
 function addWMsg(pre){
   wN++;
   const id='wm'+wN;
@@ -386,7 +395,7 @@ function addWMsg(pre){
     '<input class="wTitle" placeholder="العنوان (اختياري)">'+
     '<textarea class="wBody" placeholder="اكتب كلام هذي الرسالة..."></textarea>'+
     '<div class="pair">'+
-      '<input class="wTimes" type="number" min="1" max="5000" value="1" placeholder="كم مرة" oninput="updWSum()">'+
+      '<input class="wTimes" type="number" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="updWSum()">'+
       '<div class="pair">'+
         '<input class="wEvery" type="number" min="0.001" step="any" value="10" oninput="updWSum()">'+
         '<select class="wEveryU" onchange="updWSum()">'+
@@ -405,7 +414,7 @@ function addWMsg(pre){
     const every=Number(pre.every_seconds)||10;
     const units=[[86400,'86400'],[3600,'3600'],[60,'60'],[1,'1']];
     let u=['1'],v=every;
-    for(const[sec,val]of units){if(every%sec===0&&every>=sec){u=[val];v=every/sec;break}}
+    for(const[s,val]of units){if(every%s===0&&every>=s){u=[val];v=every/s;break}}
     div.querySelector('.wEvery').value=v;
     div.querySelector('.wEveryU').value=u[0];
   }
@@ -413,11 +422,14 @@ function addWMsg(pre){
 }
 function wBlocks(){
   return Array.from(document.querySelectorAll('#wList .cmsg')).map(d=>{
-    const times=Math.max(1,Math.min(5000,Math.floor(Number(d.querySelector('.wTimes').value)||1)));
+    const times=Math.max(1,Math.min(MAX_TIMES,Math.floor(Number(d.querySelector('.wTimes').value)||1)));
     const everyRaw=Number(d.querySelector('.wEvery').value);
     const every=(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:1)*Number(d.querySelector('.wEveryU').value);
     return {title:d.querySelector('.wTitle').value.trim()||'تنبيه',body:d.querySelector('.wBody').value.trim(),times,every_seconds:every};
   });
+}
+function wStartDelay(){
+  return Math.max(0,Number($('wStartDelay').value)||0)*Number($('wStartDelayU').value);
 }
 function updWSum(){
   const blocks=wBlocks();
@@ -425,9 +437,9 @@ function updWSum(){
   if(!blocks.length){sum.textContent='';return}
   let total=0;
   blocks.forEach(b=>{total+=Math.max(0,b.times-1)*b.every_seconds});
-  sum.textContent='السلسلة: '+blocks.length+' رسائل — تاخذ تقريباً '+unitName(total)+' من لحظة التفعيل';
+  const start=wStartDelay();
+  sum.textContent='السلسلة: '+blocks.length+' رسائل — '+(start>0?('تبدأ بعد '+unitName(start)+' من التفعيل، و'):'تبدأ فوراً عند التفعيل، و')+'تاخذ تقريباً '+unitName(total);
 }
-
 async function loadWelcome(){
   const wst=$('wst');
   wst.className='';
@@ -439,6 +451,13 @@ async function loadWelcome(){
     if(welcome){
       wEnabled=Boolean(welcome.enabled);
       setWSec(welcome.section||'all');
+      $('wStartDelay').value=0;
+      $('wStartDelayU').value='60';
+      const sd=Number(welcome.start_delay_seconds)||0;
+      if(sd>0){
+        const units=[[86400,'86400'],[3600,'3600'],[60,'60'],[1,'1']];
+        for(const[s,val]of units){if(sd%s===0&&sd>=s){$('wStartDelay').value=sd/s;$('wStartDelayU').value=val;break}}
+      }
       $('wList').innerHTML='';wN=0;
       const msgs=Array.isArray(welcome.messages)?welcome.messages:[];
       if(msgs.length)msgs.forEach(m=>addWMsg(m));else addWMsg();
@@ -447,7 +466,6 @@ async function loadWelcome(){
     }
   }catch(e){wst.className='err';wst.textContent='تعذر الاتصال: '+e.message}
 }
-
 async function saveWelcome(){
   const wst=$('wst');
   wst.className='';
@@ -458,47 +476,13 @@ async function saveWelcome(){
     for(const m of messages){if(!m.body){wst.className='err';wst.textContent='في رسالة بدون كلام';return}}
   }
   try{
-    const r=await api({action:'welcome_set',enabled:wEnabled,section:wSec,messages});
+    const r=await api({action:'welcome_set',enabled:wEnabled,section:wSec,messages,start_delay_seconds:wStartDelay()});
     if(!r.ok){wst.className='err';wst.textContent=r.status===401?'كلمة السر غلط':'خطأ '+r.status;return}
     wst.textContent=wEnabled?('تم حفظ وتفعيل السلسلة ('+messages.length+' رسائل)'):'تم حفظ تعطيل سلسلة الترحيب';
   }catch(e){wst.className='err';wst.textContent='تعذر الاتصال: '+e.message}
 }
 
-async function send(){
-  const pw=$('pw').value.trim();
-  const title=$('t').value.trim()||'تنبيه';
-  const body=$('b').value.trim();
-  const st=$('st'),btn=$('go');
-  const {times,every,delay}=vals();
-  st.className='';
-  if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
-  if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
-  if(times<1||times>5000){st.className='err';st.textContent='عدد المرات من 1 الى 5000';return}
-  if(times>1&&every<0.001){st.className='err';st.textContent='اقل فترة بين اشعارين 1 مللي ثانية (0.001 ثانية)';return}
-  if(sec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
-  btn.disabled=true;st.textContent='جاري الارسال...';
-  try{
-    const r=await api({action:'schedule',section:sec,title,body,times,every_seconds:every,delay_seconds:delay});
-    if(r.status===401){st.className='err';st.textContent='كلمة السر غلط'}
-    else if(!r.ok){st.className='err';st.textContent='خطأ '+r.status+': '+(await r.text())}
-    else{
-      const j=await r.json();
-      st.textContent=(times>1||delay>0)?'تمت الجدولة، اول ارسال '+(delay>0?'بعد '+unitName(delay):'الحين'):'تم الارسال ('+j.sent+' جهاز)';
-      $('b').value='';
-      try{if($('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
-      loadList();
-    }
-  }catch(e){st.className='err';st.textContent='تعذر الاتصال: '+e.message}
-  btn.disabled=false;
-}
-
-function fmt(iso){
-  const d=new Date(iso);
-  const base=d.toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
-  const ms=d.getMilliseconds();
-  return ms?base+' ('+ms+'ms)':base;
-}
-
+/* ===== القسم: المجدولة الحالية ===== */
 async function loadList(){
   const box=$('list');
   if(!$('pw').value.trim()){box.textContent='';return}
@@ -523,6 +507,39 @@ async function loadList(){
     });
   }catch(e){box.textContent='تعذر الاتصال'}
 }
+
+/* ===== ربط الازرار، وآخر شي نشغل الصفحة ===== */
+try{
+  const saved=localStorage.adminpw;
+  if(saved){$('pw').value=saved;$('rem').checked=true}
+}catch(e){}
+
+document.querySelectorAll('#secs .sec').forEach(el=>{
+  el.onclick=()=>{
+    document.querySelectorAll('#secs .sec').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    sec=el.dataset.k;
+    upd();
+  };
+});
+
+document.querySelectorAll('#chainSecs .sec').forEach(el=>{
+  el.onclick=()=>{
+    document.querySelectorAll('#chainSecs .sec').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    chainSec=el.dataset.ck;
+  };
+});
+
+document.querySelectorAll('#wsecs .wsec').forEach(el=>{
+  el.onclick=()=>setWSec(el.dataset.wk);
+});
+
+upd();
+renderWToggle();
+addChainMsg();
+addWMsg();
+
 if($('pw').value){loadList();loadWelcome()}
 </script>
 </body>
