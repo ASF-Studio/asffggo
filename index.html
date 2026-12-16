@@ -329,7 +329,6 @@ async function send(){
       st.textContent=(times>1||delay>0)
         ?'تمت الجدولة ('+fmtInt(times)+' مرة) خلال '+secTaken+' ثانية — اول ارسال '+(delay>0?'بعد '+unitName(delay):'الحين')
         :'تم الارسال ('+fmtInt(j.sent)+' جهاز)';
-      $('b').value='';
       try{if($('rem').checked)localStorage.adminpw=pw;else localStorage.removeItem('adminpw')}catch(e){}
       loadList();
     }
