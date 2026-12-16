@@ -99,7 +99,7 @@ textarea{min-height:110px;resize:vertical}
     <div class="pair">
       <input id="wStartDelay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedW()">
       <select id="wStartDelayU" onchange="updWSum()">
-        <option value="0.25">ربع ثانية (0.25s)</option>
+        <option value="0.10">0.10 جزء من الثانية</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -152,9 +152,9 @@ textarea{min-height:110px;resize:vertical}
     <div id="everyBox" style="display:none">
       <label>كل كم؟</label>
       <div class="pair">
-        <input id="every" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedUpd()">
+        <input id="every" type="number" inputmode="decimal" min="0.10" step="any" value="0.10" oninput="debouncedUpd()">
         <select id="eu" onchange="upd()">
-          <option value="0.25" selected>ربع ثانية (0.25s)</option>
+          <option value="0.10" selected>0.10 جزء من الثانية</option>
           <option value="1">ثانية</option>
           <option value="60">دقيقة</option>
           <option value="3600">ساعة</option>
@@ -167,7 +167,7 @@ textarea{min-height:110px;resize:vertical}
     <div class="pair">
       <input id="delay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedUpd()">
       <select id="du" onchange="upd()">
-        <option value="0.25">ربع ثانية (0.25s)</option>
+        <option value="0.10">0.10 جزء من الثانية</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -197,7 +197,7 @@ textarea{min-height:110px;resize:vertical}
     <div class="pair">
       <input id="chainDelay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedChain()">
       <select id="chainDelayU" onchange="updChainSum()">
-        <option value="0.25">ربع ثانية (0.25s)</option>
+        <option value="0.10">0.10 جزء من الثانية</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -226,7 +226,7 @@ textarea{min-height:110px;resize:vertical}
 <script>
 const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
 const MAX_TIMES=100000;
-const MIN_EVERY=0.25;
+const MIN_EVERY=0.10;
 let sec='tarbawi';
 let wSec='all';
 let wEnabled=false;
@@ -353,9 +353,9 @@ function addChainMsg(){
     '<div class="pair">'+
       '<input class="cTimes" type="number" inputmode="numeric" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="debouncedChain()">'+
       '<div class="pair">'+
-        '<input class="cEvery" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedChain()">'+
+        '<input class="cEvery" type="number" inputmode="decimal" min="0.10" step="any" value="0.10" oninput="debouncedChain()">'+
         '<select class="cEveryU" onchange="updChainSum()">'+
-          '<option value="0.25" selected>ربع ثانية (0.25s)</option>'+
+          '<option value="0.10" selected>0.10 جزء من الثانية</option>'+
           '<option value="1">ثانية</option>'+
           '<option value="60">دقيقة</option>'+
           '<option value="3600">ساعة</option>'+
@@ -479,9 +479,9 @@ function addWMsg(pre){
     '<div class="pair">'+
       '<input class="wTimes" type="number" inputmode="numeric" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="debouncedW()">'+
       '<div class="pair">'+
-        '<input class="wEvery" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedW()">'+
+        '<input class="wEvery" type="number" inputmode="decimal" min="0.10" step="any" value="0.10" oninput="debouncedW()">'+
         '<select class="wEveryU" onchange="updWSum()">'+
-          '<option value="0.25" selected>ربع ثانية (0.25s)</option>'+
+          '<option value="0.10" selected>0.10 جزء من الثانية</option>'+
           '<option value="1">ثانية</option>'+
           '<option value="60">دقيقة</option>'+
           '<option value="3600">ساعة</option>'+
