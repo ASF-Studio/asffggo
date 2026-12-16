@@ -46,7 +46,6 @@ textarea{min-height:110px;resize:vertical}
 #sum:empty,#chainSum:empty,#wSum:empty{display:none}
 #st,#wst,#chainSt{text-align:center;margin-top:14px;min-height:24px;font-weight:bold}
 .err{color:#b91c1c}
-.warn{color:#b45309;font-size:13px;margin-top:6px;text-align:center;font-weight:bold}
 
 .item{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;font-size:15px}
 .item .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -100,7 +99,7 @@ textarea{min-height:110px;resize:vertical}
     <div class="pair">
       <input id="wStartDelay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedW()">
       <select id="wStartDelayU" onchange="updWSum()">
-        <option value="0.001">مللي ثانية (أقل من ثانية)</option>
+        <option value="0.25">ربع ثانية (0.25s)</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -142,9 +141,9 @@ textarea{min-height:110px;resize:vertical}
     <input id="times" type="number" inputmode="numeric" min="1" max="100000" value="1" oninput="debouncedUpd()">
     <div class="chips">
       <button type="button" class="chip" onclick="setTimes(1)">1</button>
+      <button type="button" class="chip" onclick="setTimes(10)">10</button>
       <button type="button" class="chip" onclick="setTimes(100)">100</button>
       <button type="button" class="chip" onclick="setTimes(1000)">1,000</button>
-      <button type="button" class="chip" onclick="setTimes(5000)">5,000</button>
       <button type="button" class="chip" onclick="setTimes(10000)">10,000</button>
       <button type="button" class="chip" onclick="setTimes(50000)">50,000</button>
       <button type="button" class="chip" onclick="setTimes(100000)">100,000</button>
@@ -153,23 +152,22 @@ textarea{min-height:110px;resize:vertical}
     <div id="everyBox" style="display:none">
       <label>كل كم؟</label>
       <div class="pair">
-        <input id="every" type="number" inputmode="decimal" min="0.001" step="any" value="1" oninput="debouncedUpd()">
+        <input id="every" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedUpd()">
         <select id="eu" onchange="upd()">
-          <option value="0.001">مللي ثانية (أقل من ثانية)</option>
-          <option value="1" selected>ثانية</option>
+          <option value="0.25" selected>ربع ثانية (0.25s)</option>
+          <option value="1">ثانية</option>
           <option value="60">دقيقة</option>
           <option value="3600">ساعة</option>
           <option value="86400">يوم</option>
         </select>
       </div>
-      <div id="speedWarn" class="warn" style="display:none"></div>
     </div>
 
     <label>يبدأ بعد؟ (0 = الحين)</label>
     <div class="pair">
       <input id="delay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedUpd()">
       <select id="du" onchange="upd()">
-        <option value="0.001">مللي ثانية (أقل من ثانية)</option>
+        <option value="0.25">ربع ثانية (0.25s)</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -199,7 +197,7 @@ textarea{min-height:110px;resize:vertical}
     <div class="pair">
       <input id="chainDelay" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="debouncedChain()">
       <select id="chainDelayU" onchange="updChainSum()">
-        <option value="0.001">مللي ثانية (أقل من ثانية)</option>
+        <option value="0.25">ربع ثانية (0.25s)</option>
         <option value="1">ثانية</option>
         <option value="60" selected>دقيقة</option>
         <option value="3600">ساعة</option>
@@ -228,6 +226,7 @@ textarea{min-height:110px;resize:vertical}
 <script>
 const URL_='https://cursiwpgzaisednzpjsi.supabase.co/functions/v1/send-push';
 const MAX_TIMES=100000;
+const MIN_EVERY=0.25;
 let sec='tarbawi';
 let wSec='all';
 let wEnabled=false;
@@ -249,11 +248,10 @@ function fmtInt(n){
   return Math.floor(Number(n)||0).toLocaleString('en-US');
 }
 function fmtNum(n){
-  return Number(n.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
+  return Number(n.toFixed(4)).toLocaleString('en-US',{maximumFractionDigits:4});
 }
 function unitName(s){
   if(!s||s<=0)return '0';
-  if(s<1)return fmtNum(s*1000)+' مللي ثانية';
   if(s%86400===0)return fmtNum(s/86400)+' يوم';
   if(s%3600===0)return fmtNum(s/3600)+' ساعة';
   if(s%60===0)return fmtNum(s/60)+' دقيقة';
@@ -278,9 +276,7 @@ async function api(payload,timeoutMs=25000){
 
 function fmt(iso){
   const d=new Date(iso);
-  const base=d.toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
-  const ms=d.getMilliseconds();
-  return ms?base+' ('+ms+'ms)':base;
+  return d.toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric'});
 }
 
 function setTimes(n){
@@ -292,7 +288,7 @@ function vals(){
   const rawTimes=Math.floor(Number($('times').value)||1);
   const times=Math.max(1,rawTimes);
   const rawEvery=Number($('every').value);
-  const every=(Number.isFinite(rawEvery)&&rawEvery>0?rawEvery:1)*Number($('eu').value);
+  const every=Math.max(MIN_EVERY,(Number.isFinite(rawEvery)&&rawEvery>0?rawEvery:MIN_EVERY)*Number($('eu').value));
   const rawDelay=Number($('delay').value);
   const delay=(Number.isFinite(rawDelay)&&rawDelay>=0?rawDelay:0)*Number($('du').value);
   return {times,rawTimes,every,delay};
@@ -301,15 +297,6 @@ function vals(){
 function upd(){
   const {times,rawTimes,every,delay}=vals();
   $('everyBox').style.display=times>1?'block':'none';
-
-  const warn=$('speedWarn');
-  if(times>=500 && every<0.5){
-    warn.style.display='block';
-    warn.textContent='تنبيه سرعة: إرسال '+fmtInt(times)+' إشعار بفاصل أقل من نصف ثانية قد يبطئ السيرفر، يفضل 1 ثانية أو أكثر.';
-  }else{
-    warn.style.display='none';
-  }
-
   let s='بيوصل لقسم '+names[sec]+' ';
   s+=times>1?(fmtInt(times)+' مرة، كل '+unitName(every)):'مرة وحدة';
   s+=delay>0?('، يبدأ بعد '+unitName(delay)):'، يبدأ الحين';
@@ -327,11 +314,10 @@ async function send(){
   if(!pw){st.className='err';st.textContent='اكتب كلمة السر';return}
   if(!body){st.className='err';st.textContent='اكتب الرسالة';return}
   if(rawTimes<1||rawTimes>MAX_TIMES){st.className='err';st.textContent='عدد المرات من 1 الى '+fmtInt(MAX_TIMES);return}
-  if(times>1&&every<0.001){st.className='err';st.textContent='اقل فترة بين اشعارين 1 مللي ثانية (0.001 ثانية)';return}
   if(sec==='all'&&!confirm('بيوصل لكل الاجهزة ('+fmtInt(times)+' مرة)، متاكد؟'))return;
 
   btn.disabled=true;
-  st.textContent=times>=1000?'جاري جدولة '+fmtInt(times)+' إشعار بسرعة...':'جاري الارسال...';
+  st.textContent='جاري الارسال...';
   const t0=performance.now();
   try{
     const r=await api({action:'schedule',section:sec,title,body,times,every_seconds:every,delay_seconds:delay},35000);
@@ -349,7 +335,7 @@ async function send(){
     }
   }catch(e){
     st.className='err';
-    st.textContent=e.name==='AbortError'?'انتهت مهلة السيرفر — جرب تقليل العدد أو زيادة الفاصل الزمني':'تعذر الاتصال: '+e.message;
+    st.textContent=e.name==='AbortError'?'انتهت مهلة السيرفر':'تعذر الاتصال: '+e.message;
   }
   btn.disabled=false;
 }
@@ -367,10 +353,10 @@ function addChainMsg(){
     '<div class="pair">'+
       '<input class="cTimes" type="number" inputmode="numeric" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="debouncedChain()">'+
       '<div class="pair">'+
-        '<input class="cEvery" type="number" inputmode="decimal" min="0.001" step="any" value="1" oninput="debouncedChain()">'+
+        '<input class="cEvery" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedChain()">'+
         '<select class="cEveryU" onchange="updChainSum()">'+
-          '<option value="0.001">مللي ثانية (أقل من ثانية)</option>'+
-          '<option value="1" selected>ثانية</option>'+
+          '<option value="0.25" selected>ربع ثانية (0.25s)</option>'+
+          '<option value="1">ثانية</option>'+
           '<option value="60">دقيقة</option>'+
           '<option value="3600">ساعة</option>'+
           '<option value="86400">يوم</option>'+
@@ -378,6 +364,7 @@ function addChainMsg(){
       '</div>'+
     '</div>'+
     '<div class="chips">'+
+      '<button type="button" class="chip" onclick="setRowTimes(this,10)">10</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,100)">100</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,1000)">1,000</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,10000)">10,000</button>'+
@@ -398,7 +385,7 @@ function chainBlocks(){
   return Array.from(document.querySelectorAll('#chainList .cmsg')).map(d=>{
     const times=Math.max(1,Math.min(MAX_TIMES,Math.floor(Number(d.querySelector('.cTimes').value)||1)));
     const everyRaw=Number(d.querySelector('.cEvery').value);
-    const every=(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:1)*Number(d.querySelector('.cEveryU').value);
+    const every=Math.max(MIN_EVERY,(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:MIN_EVERY)*Number(d.querySelector('.cEveryU').value));
     return {
       title:d.querySelector('.cTitle').value.trim()||'تنبيه',
       body:d.querySelector('.cBody').value.trim(),
@@ -433,7 +420,7 @@ async function sendChain(){
   if(chainSec==='all'&&!confirm('بيوصل لكل الاجهزة، متاكد؟'))return;
 
   btn.disabled=true;
-  st.textContent='جاري جدولة '+blocks.length+' رسائل دفعة واحدة...';
+  st.textContent='جاري جدولة '+blocks.length+' رسائل...';
   const startDelay=Math.max(0,Number($('chainDelay').value)||0)*Number($('chainDelayU').value);
   let cumulative=startDelay;
   const tasks=[];
@@ -492,10 +479,10 @@ function addWMsg(pre){
     '<div class="pair">'+
       '<input class="wTimes" type="number" inputmode="numeric" min="1" max="'+MAX_TIMES+'" value="1" placeholder="كم مرة" oninput="debouncedW()">'+
       '<div class="pair">'+
-        '<input class="wEvery" type="number" inputmode="decimal" min="0.001" step="any" value="1" oninput="debouncedW()">'+
+        '<input class="wEvery" type="number" inputmode="decimal" min="0.25" step="any" value="0.25" oninput="debouncedW()">'+
         '<select class="wEveryU" onchange="updWSum()">'+
-          '<option value="0.001">مللي ثانية (أقل من ثانية)</option>'+
-          '<option value="1" selected>ثانية</option>'+
+          '<option value="0.25" selected>ربع ثانية (0.25s)</option>'+
+          '<option value="1">ثانية</option>'+
           '<option value="60">دقيقة</option>'+
           '<option value="3600">ساعة</option>'+
           '<option value="86400">يوم</option>'+
@@ -503,6 +490,7 @@ function addWMsg(pre){
       '</div>'+
     '</div>'+
     '<div class="chips">'+
+      '<button type="button" class="chip" onclick="setRowTimes(this,10)">10</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,100)">100</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,1000)">1,000</button>'+
       '<button type="button" class="chip" onclick="setRowTimes(this,10000)">10,000</button>'+
@@ -514,7 +502,7 @@ function addWMsg(pre){
     div.querySelector('.wTitle').value=pre.title||'';
     div.querySelector('.wBody').value=pre.body||'';
     div.querySelector('.wTimes').value=pre.times||1;
-    const every=Number(pre.every_seconds)||10;
+    const every=Math.max(MIN_EVERY,Number(pre.every_seconds)||10);
     const units=[[86400,'86400'],[3600,'3600'],[60,'60'],[1,'1']];
     let u=['1'],v=every;
     for(const[s,val]of units){if(every%s===0&&every>=s){u=[val];v=every/s;break}}
@@ -527,7 +515,7 @@ function wBlocks(){
   return Array.from(document.querySelectorAll('#wList .cmsg')).map(d=>{
     const times=Math.max(1,Math.min(MAX_TIMES,Math.floor(Number(d.querySelector('.wTimes').value)||1)));
     const everyRaw=Number(d.querySelector('.wEvery').value);
-    const every=(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:1)*Number(d.querySelector('.wEveryU').value);
+    const every=Math.max(MIN_EVERY,(Number.isFinite(everyRaw)&&everyRaw>0?everyRaw:MIN_EVERY)*Number(d.querySelector('.wEveryU').value));
     return {title:d.querySelector('.wTitle').value.trim()||'تنبيه',body:d.querySelector('.wBody').value.trim(),times,every_seconds:every};
   });
 }
